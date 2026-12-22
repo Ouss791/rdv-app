@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appointments</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef4f2;--card:#fff;--ink:#12332f;--soft:#587570;--line:#cfe0dc;--teal:#0f6b60;--sun:#f2b33d;--bad:#b3362c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px;display:grid;grid-template-columns:320px 1fr;gap:28px}
+h1,h2,time{font-family:'Bricolage Grotesque',system-ui,sans-serif}
+h1{grid-column:1/-1;font-size:2.6rem;margin:0}
+h2{margin:0 0 12px;font-size:1.3rem}
+form{display:grid;gap:8px;background:var(--card);padding:16px;border-radius:14px;margin-bottom:24px}
+input,select,button{font:inherit;color:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0}
+button{cursor:pointer;font-weight:600}
+.main{background:var(--teal);border-color:var(--teal);color:#fff}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.item{background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px;border-left:6px solid var(--line)}
+.item .grow{flex:1;min-width:140px}
+.item small{display:block;color:var(--soft)}
+time{font-size:1.5rem;width:72px}
+.pending{border-color:var(--sun)}.confirmed{border-color:var(--teal)}
+.cancelled{border-color:var(--bad);opacity:.65}
+.day{font-weight:600;margin:18px 0 8px}
+#msg{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px}
+#msg:empty{display:none}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+<main>
+<h1>Your appointments</h1>
+<section>
+  <h2>Services</h2>
+  <form id="sf">
+    <input name="name" placeholder="Service name" aria-label="Service name" required>
+    <input name="durationMinutes" type="number" min="1" placeholder="Duration in minutes" aria-label="Duration in minutes" required>
+    <input name="price" type="number" min="0" step="0.01" placeholder="Price" aria-label="Price" required>
+    <button class="main">Add service</button><button type="reset">Clear</button>
+  </form>
+  <div id="services"></div>
+</section>
+<section>
+  <h2>Schedule</h2>
+  <form id="af">
+    <input name="clientName" placeholder="Client name" aria-label="Client name" required>
+    <select name="serviceId" aria-label="Service" required></select>
+    <input name="date" type="datetime-local" aria-label="Date and time" required>
+    <button class="main">Book appointment</button><button type="reset">Clear</button>
+  </form>
+  <input id="search" placeholder="Search by client name" aria-label="Search by client name">
+  <div id="appointments"></div>
+</section>
+</main>
+<div id="msg" role="status"></div>
+<script>
+const $=s=>document.querySelector(s), sf=$('#sf'), af=$('#af');
+let services=[], appts=[], timer;
+const say=t=>{$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',3000)};
+async function api(url,method='GET',body){
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok) throw new Error([].concat(d.message).join(', '));
+  return d;
+}
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+async function load(){
+  [services,appts]=await Promise.all([api('/services'),api('/appointments')]);
+  const sel=af.serviceId, keep=sel.value;
+  sel.replaceChildren(new Option('Choose a service',''),...services.map(s=>new Option(s.name,s._id)));
+  sel.value=keep;
+  draw();
+}
+async function run(job,done){
+  try{await job();await load();say(done)}catch(e){say(e.message)}
+}
+function actions(form,url,item,values){
+  const edit=el('button',{textContent:'Edit',onclick(){
+    form.dataset.id=item._id;
+    for(const [k,v] of Object.entries(values)) form.elements[k].value=v;
+    form.querySelector('.main').textContent='Save changes';
+    form.scrollIntoView({behavior:'smooth'});
+  }});
+  const del=el('button',{textContent:'Delete',onclick(){
+    if(del.textContent==='Delete'){del.textContent='Confirm delete';setTimeout(()=>del.textContent='Delete',3000);return}
+    run(()=>api(url+'/'+item._id,'DELETE'),'Deleted');
+  }});
+  return [edit,del];
+}
+const local=d=>new Date(new Date(d)-new Date(d).getTimezoneOffset()*6e4).toISOString().slice(0,16);
+function draw(){
+  $('#services').replaceChildren(...services.map(s=>el('div',{className:'item row'},
+    el('div',{className:'grow'},s.name,el('small',{textContent:`${s.durationMinutes} min, price ${s.price}`})),
+    ...actions(sf,'/services',s,{name:s.name,durationMinutes:s.durationMinutes,price:s.price}))));
+  const q=$('#search').value.toLowerCase(), box=$('#appointments');
+  const list=appts.filter(a=>a.clientName.toLowerCase().includes(q)).sort((a,b)=>a.date.localeCompare(b.date));
+  box.replaceChildren();
+  let day='';
+  for(const a of list){
+    const d=new Date(a.date), label=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    if(label!==day) box.append(el('div',{className:'day',textContent:day=label}));
+    const status=el('select',{ariaLabel:'Status',onchange:()=>run(()=>api('/appointments/'+a._id,'PATCH',{status:status.value}),'Status updated')},
+      ...['pending','confirmed','cancelled'].map(v=>new Option(v,v)));
+    status.value=a.status;
+    box.append(el('div',{className:'item row '+a.status},
+      el('time',{textContent:d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}),
+      el('div',{className:'grow'},a.clientName,el('small',{textContent:services.find(s=>s._id===a.serviceId)?.name??'Deleted service'})),
+      status,...actions(af,'/appointments',a,{clientName:a.clientName,serviceId:a.serviceId,date:local(a.date)})));
+  }
+  if(!list.length) box.append(el('p',{textContent:q?'No client matches this search.':'No appointments yet. Add a service, then book one.'}));
+}
+function wire(form,url,read,addLabel){
+  form.onreset=()=>{delete form.dataset.id;form.querySelector('.main').textContent=addLabel};
+  form.onsubmit=e=>{e.preventDefault();const id=form.dataset.id;
+    run(async()=>{await api(id?url+'/'+id:url,id?'PATCH':'POST',read());form.reset()},'Saved')};
+}
+wire(sf,'/services',()=>({name:sf.elements.name.value,durationMinutes:+sf.elements.durationMinutes.value,price:+sf.price.value}),'Add service');
+wire(af,'/appointments',()=>({clientName:af.clientName.value,serviceId:af.serviceId.value,date:new Date(af.date.value).toISOString()}),'Book appointment');
+$('#search').oninput=draw;
+load().catch(e=>say(e.message));
+</script>
+</html>
