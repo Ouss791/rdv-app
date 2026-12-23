@@ -12,6 +12,12 @@ export class Appointment {
   @Prop({ required: true })
   date: Date;
 
+  @Prop()
+  endDate: Date;
+
+  @Prop({ type: Types.ObjectId, ref: 'User' })
+  userId: Types.ObjectId;
+
   @Prop({
     type: String,
     enum: ['pending', 'confirmed', 'cancelled'],
