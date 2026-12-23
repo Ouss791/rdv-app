@@ -1,0 +1,20 @@
+:root{--bg:#eef4f2;--card:#fff;--ink:#12332f;--line:#cfe0dc;--teal:#0f6b60;--sun:#f2b33d;--bad:#b3362c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif}
+header,main{max-width:1100px;margin:auto;padding:12px 20px}
+h1,h2{font-family:'Bricolage Grotesque',system-ui,sans-serif;margin:8px 0}
+header,nav,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between}
+input,select,button{font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-width:0}
+button{cursor:pointer;font-weight:600}
+.on,.main{background:var(--teal);border-color:var(--teal);color:#fff}
+:focus-visible{outline:3px solid var(--sun)}
+.card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px}
+.login{display:grid;gap:10px;max-width:360px;margin:8vh auto}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day{background:#ffffff80;border-radius:10px;padding:8px;min-height:140px}
+.appt{background:var(--card);border-radius:8px;border-left:5px solid var(--sun);padding:8px;margin-top:8px;display:grid;gap:4px;overflow-wrap:anywhere}
+.confirmed{border-color:var(--teal)}.cancelled{border-color:var(--bad);opacity:.6}
+#msg{position:fixed;bottom:16px;right:16px;background:var(--ink);color:#fff;padding:10px 16px;border-radius:8px}
+#msg:empty{display:none}
+@media(max-width:800px){.week{grid-template-columns:1fr}.day{min-height:0}}

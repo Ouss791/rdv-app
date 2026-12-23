@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
 } from 'class-validator';
 
 export class CreateAppointmentDto {
@@ -27,3 +28,15 @@ export class CreateAppointmentDto {
 export class UpdateAppointmentDto extends PartialType(CreateAppointmentDto, {
   skipNullProperties: false,
 }) {}
+
+export class SlotsDto {
+  @IsMongoId()
+  serviceId: string;
+
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date: string;
+
+  @IsOptional()
+  @IsMongoId()
+  exclude?: string;
+}

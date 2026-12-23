@@ -29,6 +29,7 @@ export class Availability {
   @Prop({ required: true }) startTime: string;
   @Prop({ required: true }) endTime: string;
 }
+export const AvailabilitySchema = SchemaFactory.createForClass(Availability);
 const HOUR = /^([01]\d|2[0-3]):[0-5]\d$/;
 export class AvailabilityDto {
   @IsInt() @Min(0) @Max(6) dayOfWeek: number;
@@ -87,7 +88,7 @@ export class AvailabilitiesController {
     MongooseModule.forFeature([
       {
         name: Availability.name,
-        schema: SchemaFactory.createForClass(Availability),
+        schema: AvailabilitySchema,
       },
     ]),
   ],
