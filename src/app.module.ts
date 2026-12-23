@@ -3,6 +3,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuthModule } from './auth/auth.module';
+import { AvailabilitiesModule } from './availabilities/availabilities.module';
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ServicesModule } from './services/services.module';
 
@@ -15,6 +17,8 @@ import { ServicesModule } from './services/services.module';
         uri: config.get<string>('MONGODB_URI'),
       }),
     }),
+    AuthModule,
+    AvailabilitiesModule,
     ServicesModule,
     AppointmentsModule,
   ],

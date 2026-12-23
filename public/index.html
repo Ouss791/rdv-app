@@ -30,6 +30,12 @@ time{font-size:1.5rem;width:72px}
 </style>
 <main>
 <h1>Your appointments</h1>
+<form id="lf" style="grid-column:1/-1">
+  <input name="fullName" placeholder="Name (to register only)" aria-label="Name">
+  <input name="email" type="email" placeholder="Email" aria-label="Email" required>
+  <input name="password" type="password" minlength="8" placeholder="Password (8+ characters)" aria-label="Password" required>
+  <button class="main">Log in</button><button type="button" id="reg">Create account</button>
+</form>
 <section>
   <h2>Services</h2>
   <form id="sf">
@@ -55,17 +61,17 @@ time{font-size:1.5rem;width:72px}
 <div id="msg" role="status"></div>
 <script>
 const $=s=>document.querySelector(s), sf=$('#sf'), af=$('#af');
-let services=[], appts=[], timer;
+let services=[], appts=[], timer, token='';
 const say=t=>{$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',3000)};
 async function api(url,method='GET',body){
-  const r=await fetch(url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const r=await fetch(url,{method,headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});
   const d=await r.json();
   if(!r.ok) throw new Error([].concat(d.message).join(', '));
   return d;
 }
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 async function load(){
-  [services,appts]=await Promise.all([api('/services'),api('/appointments')]);
+  [services,appts]=await Promise.all([api('/services'),token?api('/appointments'):[]]);
   const sel=af.serviceId, keep=sel.value;
   sel.replaceChildren(new Option('Choose a service',''),...services.map(s=>new Option(s.name,s._id)));
   sel.value=keep;
@@ -117,6 +123,10 @@ function wire(form,url,read,addLabel){
 wire(sf,'/services',()=>({name:sf.elements.name.value,durationMinutes:+sf.elements.durationMinutes.value,price:+sf.price.value}),'Add service');
 wire(af,'/appointments',()=>({clientName:af.clientName.value,serviceId:af.serviceId.value,date:new Date(af.date.value).toISOString()}),'Book appointment');
 $('#search').oninput=draw;
+const lf=$('#lf'), creds=()=>({email:lf.email.value,password:lf.password.value});
+async function login(){const u=await api('/auth/login','POST',creds());token=u.token;lf.hidden=true}
+lf.onsubmit=e=>{e.preventDefault();run(login,'Logged in')};
+$('#reg').onclick=()=>{if(lf.reportValidity())run(async()=>{await api('/auth/register','POST',{name:lf.fullName.value,...creds()});await login()},'Account created')};
 load().catch(e=>say(e.message));
 </script>
 </html>
