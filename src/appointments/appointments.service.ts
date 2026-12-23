@@ -14,6 +14,8 @@ import {
   UpdateAppointmentDto,
 } from './dto/appointment.dto';
 import { Appointment } from './appointment.schema';
+import { Availability } from '../availabilities/availabilities.module';
+import { freeSlots, isOpen } from './hours';
 
 @Injectable()
 export class AppointmentsService {
@@ -22,6 +24,7 @@ export class AppointmentsService {
   constructor(
     @InjectModel(Appointment.name) private readonly model: Model<Appointment>,
     @InjectModel(Service.name) private readonly services: Model<Service>,
+    @InjectModel(Availability.name) private readonly hours: Model<Availability>,
   ) {}
 
   // one booking at a time, so two simultaneous requests cannot take the same slot
@@ -47,6 +50,8 @@ export class AppointmentsService {
     if (!service) throw new BadRequestException('This service does not exist');
     const endDate = new Date(date.getTime() + service.durationMinutes * 60000);
     if (status !== 'cancelled') {
+      if (!isOpen(await this.hours.find().exec(), date, endDate))
+        throw new BadRequestException('Outside opening hours');
       const clash = await this.model.exists({
         ...(self && { _id: { $ne: self } }),
         status: { $ne: 'cancelled' },
@@ -58,9 +63,32 @@ export class AppointmentsService {
     }
     return endDate;
   }
+  private checkFuture(date: Date) {
+    if (date.getTime() <= Date.now())
+      throw new BadRequestException('The date is in the past');
+  }
+  async slots(serviceId: string, day: string, exclude?: string) {
+    const service = await this.services.findById(serviceId).exec();
+    if (!service) throw new BadRequestException('This service does not exist');
+    const start = new Date(`${day}T00:00:00`);
+    const busy = await this.model
+      .find({
+        status: { $ne: 'cancelled' },
+        endDate: { $gt: start },
+        ...(exclude && { _id: { $ne: exclude } }),
+      })
+      .exec();
+    return freeSlots(
+      await this.hours.find().exec(),
+      start,
+      service.durationMinutes,
+      busy,
+    );
+  }
   create(dto: CreateAppointmentDto, user: AuthUser) {
     if (user.role !== 'admin' && dto.status)
       throw new ForbiddenException('Only an admin can set the status');
+    this.checkFuture(new Date(dto.date));
     return this.lock(async () => {
       const endDate = await this.endOf(
         dto.serviceId,
@@ -84,7 +112,11 @@ export class AppointmentsService {
     this.checkStatus(user, dto.status);
     return this.lock(async () => {
       const doc = await this.findOne(id, user);
-      const moved = dto.date || dto.serviceId;
+      const newDate =
+        !!dto.date && new Date(dto.date).getTime() !== doc.date.getTime();
+      if (newDate) this.checkFuture(new Date(dto.date!));
+      const moved =
+        newDate || (!!dto.serviceId && dto.serviceId !== String(doc.serviceId));
       const revived =
         doc.status === 'cancelled' && dto.status && dto.status !== 'cancelled';
       doc.set(dto);

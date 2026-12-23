@@ -44,6 +44,7 @@ export class AuthController {
       throw new UnauthorizedException('Wrong email or password');
     return {
       token: await this.jwt.signAsync({ sub: user.id }),
+      id: user.id,
       name: user.name,
       role: user.role,
     };

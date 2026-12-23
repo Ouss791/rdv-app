@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ParseObjectIdPipe } from '@nestjs/mongoose';
 import { CurrentUser } from '../auth/decorators';
@@ -14,6 +15,7 @@ import { AppointmentsService } from './appointments.service';
 import {
   CreateAppointmentDto,
   UpdateAppointmentDto,
+  SlotsDto,
 } from './dto/appointment.dto';
 
 @Controller('appointments')
@@ -28,6 +30,11 @@ export class AppointmentsController {
   @Get()
   findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user);
+  }
+
+  @Get('slots')
+  slots(@Query() q: SlotsDto) {
+    return this.service.slots(q.serviceId, q.date, q.exclude);
   }
 
   @Get(':id')
